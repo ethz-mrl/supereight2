@@ -14,7 +14,6 @@
 
 namespace se {
 
-using Value = float;
 using Status = int;
 
 struct Pixel {
@@ -23,6 +22,8 @@ struct Pixel {
 
     // STATUS Known: Voxel content
     enum StatusKnown { Known = 0, PartKnown = 1, Unknown = 2 };
+
+    typedef float Value;
 
     Value min;
     Value max;
@@ -100,7 +101,7 @@ class DensePoolingImage {
     {
         return image_height_;
     };
-    Value maxValue() const
+    Pixel::Value maxValue() const
     {
         return image_max_value_;
     };
@@ -114,7 +115,7 @@ class DensePoolingImage {
     int image_width_;
     int image_height_;
     Imgs pooling_image_;
-    Value image_max_value_;
+    Pixel::Value image_max_value_;
 };
 
 

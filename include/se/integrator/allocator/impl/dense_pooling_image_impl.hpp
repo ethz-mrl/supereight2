@@ -44,8 +44,8 @@ Pixel DensePoolingImage<SensorImplType>::poolBoundingBox(int /* u_min */,
 template<typename SensorImplType>
 bool DensePoolingImage<SensorImplType>::inImage(const int u, const int v) const
 {
-    if (u >= 0 && u < static_cast<Value>(image_width_) && v >= 0
-        && v < static_cast<Value>(image_height_)) {
+    if (u >= 0 && u < static_cast<Pixel::Value>(image_width_) && v >= 0
+        && v < static_cast<Pixel::Value>(image_height_)) {
         return true;
     }
     return false;
@@ -69,7 +69,7 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
 #pragma omp parallel for
     for (int v = 0; v < image_height_; v++) {
         for (int u = 0; u < image_width_; u++) {
-            Value pixel_depth = (depth_map.data())[u + v * image_width_];
+            Pixel::Value pixel_depth = (depth_map.data())[u + v * image_width_];
             if (pixel_depth <= 0) {
                 pooling_image_[0][u + v * image_width_] =
                     Pixel::unknownPixel(); // state_1 := inside (0); state_2 := unknown (2)
@@ -338,37 +338,37 @@ DensePoolingImage<PinholeCamera>::conservativeQuery(const Eigen::Vector2i& bb_mi
     int u_max = bb_max.x();
     int v_max = bb_max.y();
 
-    if (u_min < Value(0)) {
+    if (u_min < Pixel::Value(0)) {
         u_in = false;
         u_min = 0;
-        if (u_max < Value(0))
+        if (u_max < Pixel::Value(0))
             u_out = true;
     }
-    else if (u_min > static_cast<Value>(image_width_ - 1U)) {
+    else if (u_min > static_cast<Pixel::Value>(image_width_ - 1U)) {
         u_out = true;
     }
 
-    if (u_max > static_cast<Value>(image_width_ - 1U)) {
+    if (u_max > static_cast<Pixel::Value>(image_width_ - 1U)) {
         u_in = false;
-        u_max = static_cast<Value>(image_width_ - 1U);
+        u_max = static_cast<Pixel::Value>(image_width_ - 1U);
     }
 
     bool v_in = true;   // << Pixel batch height is entirely contained within the image
     bool v_out = false; // << Pixel batch height is entirely outside the image
 
-    if (v_min < Value(0)) {
+    if (v_min < Pixel::Value(0)) {
         v_in = false;
         v_min = 0;
-        if (v_max < Value(0))
+        if (v_max < Pixel::Value(0))
             v_out = true;
     }
-    else if (v_min > static_cast<Value>(image_height_ - 1U)) {
+    else if (v_min > static_cast<Pixel::Value>(image_height_ - 1U)) {
         v_out = true;
     }
 
-    if (v_max > static_cast<Value>(image_height_ - 1U)) {
+    if (v_max > static_cast<Pixel::Value>(image_height_ - 1U)) {
         v_in = false;
-        v_max = static_cast<Value>(image_height_ - 1U);
+        v_max = static_cast<Pixel::Value>(image_height_ - 1U);
     }
 
     // Check if the pixel batch is entirely outside the image
@@ -407,7 +407,7 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
 #pragma omp parallel for
     for (int v = 0; v < image_height_; v++) {
         for (int u = 0; u < image_width_; u++) {
-            Value pixel_depth = (depth_map.data())[u + v * image_width_];
+            Pixel::Value pixel_depth = (depth_map.data())[u + v * image_width_];
             if (pixel_depth <= 0) {
                 pooling_image_[0][u + v * image_width_] =
                     Pixel::unknownPixel(); // state_1 := inside (0); state_2 := unknown (2)
@@ -598,7 +598,7 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
 template<>
 inline bool DensePoolingImage<RangeImageLidar>::inImage(const int /* u */, const int v) const
 {
-    if (v >= 0 && v < static_cast<Value>(image_height_)) {
+    if (v >= 0 && v < static_cast<Pixel::Value>(image_height_)) {
         return true;
     }
     return false;
@@ -743,20 +743,20 @@ inline Pixel DensePoolingImage<RangeImageLidar>::conservativeQuery(const Eigen::
     bool v_in = true;   ///< Pixel batch height is entirely contained within the image
     bool v_out = false; ///< Pixel batch height is entirely outside the image
 
-    if (v_min < Value(0)) {
+    if (v_min < Pixel::Value(0)) {
         v_in = false;
         v_min = 0;
-        if (v_max < Value(0)) {
+        if (v_max < Pixel::Value(0)) {
             v_out = true;
         }
     }
-    else if (v_min > static_cast<Value>(image_height_ - 1U)) {
+    else if (v_min > static_cast<Pixel::Value>(image_height_ - 1U)) {
         v_out = true;
     }
 
-    if (v_max > static_cast<Value>(image_height_ - 1U)) {
+    if (v_max > static_cast<Pixel::Value>(image_height_ - 1U)) {
         v_in = false;
-        v_max = static_cast<Value>(image_height_ - 1U);
+        v_max = static_cast<Pixel::Value>(image_height_ - 1U);
     }
 
     // Check if the pixel batch is entirely outside the image
