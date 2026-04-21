@@ -92,12 +92,12 @@ struct DensePoolingImage {
 
     Pixel::Value maxValue() const
     {
-        return image_max_value_;
+        return max_value_;
     };
 
     private:
-    std::vector<std::vector<Pixel>> pooling_image_;
-    Pixel::Value image_max_value_;
+    std::vector<std::vector<Pixel>> images_;
+    Pixel::Value max_value_;
 };
 
 

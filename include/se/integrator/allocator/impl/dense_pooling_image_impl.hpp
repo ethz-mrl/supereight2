@@ -32,7 +32,7 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
     TICK("image-construction")
 
     for (int l = 0; l <= max_level; l++)
-        pooling_image_.emplace_back(width * height);
+        images_.emplace_back(width * height);
 
         // Initalize image frame at single pixel resolution
 #pragma omp parallel for
@@ -40,11 +40,11 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
         for (int u = 0; u < width; u++) {
             Pixel::Value pixel_depth = (depth_map.data())[u + v * width];
             if (pixel_depth <= 0) {
-                pooling_image_[0][u + v * width] =
+                images_[0][u + v * width] =
                     Pixel::unknownPixel(); // state_1 := inside (0); state_2 := unknown (2)
             }
             else {
-                Pixel& pixel = pooling_image_[0][u + v * width];
+                Pixel& pixel = images_[0][u + v * width];
                 pixel = Pixel::knownPixel(); // state_1 := inside (0); state_2 := known (0)
                 pixel.min = pixel_depth;
                 pixel.max = pixel_depth;
@@ -56,13 +56,13 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
     std::vector<Pixel> default_image(
         num_pixel, Pixel::crossingKnownPixel()); // state_1 := crossing (1); state_2 := known (0)
 
-    pooling_image_[1] = default_image;
+    images_[1] = default_image;
 
     // Initalize first pixel batch at 3x3 batch resolution
 #pragma omp parallel for
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
-            Pixel& pixel = pooling_image_[1][x + width * y];
+            Pixel& pixel = images_[1][x + width * y];
 
             if (y >= 1 && y < height - 1 && x >= 1 && x < width - 1) {
                 pixel.crossing = Pixel::StatusCrossing::Inside; // inside (0)
@@ -74,35 +74,29 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
             int left = (x > 0) ? x - 1 : 0;
             int right = (x < width - 1 ? x + 1 : width - 1);
 
-            pixel.min =
-                std::min(pooling_image_[0][x + y * width].min,
-                         std::min(std::min(std::min(pooling_image_[0][left + top * width].min,
-                                                    pooling_image_[0][x + top * width].min),
-                                           std::min(pooling_image_[0][right + top * width].min,
-                                                    pooling_image_[0][right + y * width].min)),
-                                  std::min(std::min(pooling_image_[0][right + bottom * width].min,
-                                                    pooling_image_[0][x + bottom * width].min),
-                                           std::min(pooling_image_[0][left + bottom * width].min,
-                                                    pooling_image_[0][left + y * width].min))));
-            pixel.max =
-                std::max(pooling_image_[0][x + y * width].max,
-                         std::max(std::max(std::max(pooling_image_[0][left + top * width].max,
-                                                    pooling_image_[0][x + top * width].max),
-                                           std::max(pooling_image_[0][right + top * width].max,
-                                                    pooling_image_[0][right + y * width].max)),
-                                  std::max(std::max(pooling_image_[0][right + bottom * width].max,
-                                                    pooling_image_[0][x + bottom * width].max),
-                                           std::max(pooling_image_[0][left + bottom * width].max,
-                                                    pooling_image_[0][left + y * width].max))));
-            int unknown_factor = pooling_image_[0][x + y * width].known
-                + pooling_image_[0][left + top * width].known
-                + pooling_image_[0][x + top * width].known
-                + pooling_image_[0][right + top * width].known
-                + pooling_image_[0][right + y * width].known
-                + pooling_image_[0][right + bottom * width].known
-                + pooling_image_[0][x + bottom * width].known
-                + pooling_image_[0][left + bottom * width].known
-                + pooling_image_[0][left + y * width].known;
+            pixel.min = std::min(images_[0][x + y * width].min,
+                                 std::min(std::min(std::min(images_[0][left + top * width].min,
+                                                            images_[0][x + top * width].min),
+                                                   std::min(images_[0][right + top * width].min,
+                                                            images_[0][right + y * width].min)),
+                                          std::min(std::min(images_[0][right + bottom * width].min,
+                                                            images_[0][x + bottom * width].min),
+                                                   std::min(images_[0][left + bottom * width].min,
+                                                            images_[0][left + y * width].min))));
+            pixel.max = std::max(images_[0][x + y * width].max,
+                                 std::max(std::max(std::max(images_[0][left + top * width].max,
+                                                            images_[0][x + top * width].max),
+                                                   std::max(images_[0][right + top * width].max,
+                                                            images_[0][right + y * width].max)),
+                                          std::max(std::max(images_[0][right + bottom * width].max,
+                                                            images_[0][x + bottom * width].max),
+                                                   std::max(images_[0][left + bottom * width].max,
+                                                            images_[0][left + y * width].max))));
+            int unknown_factor = images_[0][x + y * width].known
+                + images_[0][left + top * width].known + images_[0][x + top * width].known
+                + images_[0][right + top * width].known + images_[0][right + y * width].known
+                + images_[0][right + bottom * width].known + images_[0][x + bottom * width].known
+                + images_[0][left + bottom * width].known + images_[0][left + y * width].known;
             if (unknown_factor == 18) // All pixel are unknown -> 9 * unknown (2) = 18
                 pixel.known = Pixel::StatusKnown::Unknown;        // unknown (2)
             else if (unknown_factor > 0)                          // Some pixel are unknown
@@ -112,12 +106,12 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
     }
     // Compute remaining pixel batch for remaining resolutions (5x5, 9x9, 17x17, 33x33, ...)
     for (int l = 2, s = 2; l <= max_level; ++l, (s <<= 1U)) {
-        pooling_image_[l] = default_image;
+        images_[l] = default_image;
         int s_half = s / 2;
 #pragma omp parallel for
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                Pixel& pixel = pooling_image_[l][x + y * width];
+                Pixel& pixel = images_[l][x + y * width];
 
                 int left, right, top, bottom;
                 if (x - s_half < 0) {
@@ -165,18 +159,18 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
     |________|_|________|
 
 */
-                pixel.min = std::min(std::min(pooling_image_[l - 1][left + top * width].min,
-                                              pooling_image_[l - 1][right + top * width].min),
-                                     std::min(pooling_image_[l - 1][left + bottom * width].min,
-                                              pooling_image_[l - 1][right + bottom * width].min));
-                pixel.max = std::max(std::max(pooling_image_[l - 1][left + top * width].max,
-                                              pooling_image_[l - 1][right + top * width].max),
-                                     std::max(pooling_image_[l - 1][left + bottom * width].max,
-                                              pooling_image_[l - 1][right + bottom * width].max));
-                int unknown_factor = pooling_image_[l - 1][left + top * width].known
-                    + pooling_image_[l - 1][right + top * width].known
-                    + pooling_image_[l - 1][left + bottom * width].known
-                    + pooling_image_[l - 1][right + bottom * width].known;
+                pixel.min = std::min(std::min(images_[l - 1][left + top * width].min,
+                                              images_[l - 1][right + top * width].min),
+                                     std::min(images_[l - 1][left + bottom * width].min,
+                                              images_[l - 1][right + bottom * width].min));
+                pixel.max = std::max(std::max(images_[l - 1][left + top * width].max,
+                                              images_[l - 1][right + top * width].max),
+                                     std::max(images_[l - 1][left + bottom * width].max,
+                                              images_[l - 1][right + bottom * width].max));
+                int unknown_factor = images_[l - 1][left + top * width].known
+                    + images_[l - 1][right + top * width].known
+                    + images_[l - 1][left + bottom * width].known
+                    + images_[l - 1][right + bottom * width].known;
                 if (unknown_factor == 8) // All pixel are unknown -> 4 * unknown (2) = 8
                     pixel.known = Pixel::StatusKnown::Unknown;        // unknown (2)
                 else if (unknown_factor > 0)                          // Some pixel are unknown
@@ -192,7 +186,7 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
 
     // Find max value at by iterating through coarsest kernel pixel batches touching each other
     const int s = 1 << (max_level - 1);
-    image_max_value_ = 0;
+    max_value_ = 0;
     for (int v = s; true; v += 2 * s) {
         if (v > height - s - 1) {
             v = height - s - 1;
@@ -202,9 +196,9 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
                 u = width - s - 1;
             }
             int pixel_pos = u + width * v;
-            Pixel pixel = pooling_image_[max_level][pixel_pos];
-            if (image_max_value_ < pixel.max) {
-                image_max_value_ = pixel.max;
+            Pixel pixel = images_[max_level][pixel_pos];
+            if (max_value_ < pixel.max) {
+                max_value_ = pixel.max;
             }
             if (u == width - s - 1) {
                 break;
@@ -251,7 +245,7 @@ DensePoolingImage<PinholeCamera>::poolBoundingBox(int u_min, int u_max, int v_mi
             }
 
             int pixel_pos = u + width * v;
-            Pixel pixel = pooling_image_[level][pixel_pos];
+            Pixel pixel = images_[level][pixel_pos];
 
             if (pixel_batch.max < pixel.max) {
                 pixel_batch.max = pixel.max;
@@ -366,7 +360,7 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
         max_level(static_cast<int>(log2((std::min(width, height) - 1) / 2) + 2) - 1)
 {
     for (int l = 0; l <= max_level; l++)
-        pooling_image_.emplace_back(width * height);
+        images_.emplace_back(width * height);
 
         // Initalize image frame at single pixel resolution
 #pragma omp parallel for
@@ -374,11 +368,11 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
         for (int u = 0; u < width; u++) {
             Pixel::Value pixel_depth = (depth_map.data())[u + v * width];
             if (pixel_depth <= 0) {
-                pooling_image_[0][u + v * width] =
+                images_[0][u + v * width] =
                     Pixel::unknownPixel(); // state_1 := inside (0); state_2 := unknown (2)
             }
             else {
-                Pixel& pixel = pooling_image_[0][u + v * width];
+                Pixel& pixel = images_[0][u + v * width];
                 pixel = Pixel::knownPixel(); // state_1 := inside (0); state_2 := known (0)
                 pixel.min = pixel_depth;
                 pixel.max = pixel_depth;
@@ -390,13 +384,13 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
     std::vector<Pixel> default_image(
         num_pixel, Pixel::crossingKnownPixel()); // state_1 := crossing (1); state_2 := known (0)
 
-    pooling_image_[1] = default_image;
+    images_[1] = default_image;
 
     // Initalize first pixel batch at 3x3 batch resolution
 #pragma omp parallel for
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
-            Pixel& pixel = pooling_image_[1][x + width * y];
+            Pixel& pixel = images_[1][x + width * y];
 
             if (y >= 1 && y < height - 1) {
                 pixel.crossing = Pixel::StatusCrossing::Inside; // inside (0)
@@ -409,35 +403,29 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
             int top = (y > 0) ? y - 1 : 0;
             int bottom = (y < height - 1 ? y + 1 : height - 1);
 
-            pixel.min =
-                std::min(pooling_image_[0][x + y * width].min,
-                         std::min(std::min(std::min(pooling_image_[0][left + top * width].min,
-                                                    pooling_image_[0][x + top * width].min),
-                                           std::min(pooling_image_[0][right + top * width].min,
-                                                    pooling_image_[0][right + y * width].min)),
-                                  std::min(std::min(pooling_image_[0][right + bottom * width].min,
-                                                    pooling_image_[0][x + bottom * width].min),
-                                           std::min(pooling_image_[0][left + bottom * width].min,
-                                                    pooling_image_[0][left + y * width].min))));
-            pixel.max =
-                std::max(pooling_image_[0][x + y * width].max,
-                         std::max(std::max(std::max(pooling_image_[0][left + top * width].max,
-                                                    pooling_image_[0][x + top * width].max),
-                                           std::max(pooling_image_[0][right + top * width].max,
-                                                    pooling_image_[0][right + y * width].max)),
-                                  std::max(std::max(pooling_image_[0][right + bottom * width].max,
-                                                    pooling_image_[0][x + bottom * width].max),
-                                           std::max(pooling_image_[0][left + bottom * width].max,
-                                                    pooling_image_[0][left + y * width].max))));
-            int unknown_factor = pooling_image_[0][x + y * width].known
-                + pooling_image_[0][left + top * width].known
-                + pooling_image_[0][x + top * width].known
-                + pooling_image_[0][right + top * width].known
-                + pooling_image_[0][right + y * width].known
-                + pooling_image_[0][right + bottom * width].known
-                + pooling_image_[0][x + bottom * width].known
-                + pooling_image_[0][left + bottom * width].known
-                + pooling_image_[0][left + y * width].known;
+            pixel.min = std::min(images_[0][x + y * width].min,
+                                 std::min(std::min(std::min(images_[0][left + top * width].min,
+                                                            images_[0][x + top * width].min),
+                                                   std::min(images_[0][right + top * width].min,
+                                                            images_[0][right + y * width].min)),
+                                          std::min(std::min(images_[0][right + bottom * width].min,
+                                                            images_[0][x + bottom * width].min),
+                                                   std::min(images_[0][left + bottom * width].min,
+                                                            images_[0][left + y * width].min))));
+            pixel.max = std::max(images_[0][x + y * width].max,
+                                 std::max(std::max(std::max(images_[0][left + top * width].max,
+                                                            images_[0][x + top * width].max),
+                                                   std::max(images_[0][right + top * width].max,
+                                                            images_[0][right + y * width].max)),
+                                          std::max(std::max(images_[0][right + bottom * width].max,
+                                                            images_[0][x + bottom * width].max),
+                                                   std::max(images_[0][left + bottom * width].max,
+                                                            images_[0][left + y * width].max))));
+            int unknown_factor = images_[0][x + y * width].known
+                + images_[0][left + top * width].known + images_[0][x + top * width].known
+                + images_[0][right + top * width].known + images_[0][right + y * width].known
+                + images_[0][right + bottom * width].known + images_[0][x + bottom * width].known
+                + images_[0][left + bottom * width].known + images_[0][left + y * width].known;
             if (unknown_factor == 18) // All pixel are unknown -> 9 * unknown (2) = 18
                 pixel.known = Pixel::StatusKnown::Unknown;        // unknown (2)
             else if (unknown_factor > 0)                          // Some pixel are unknown
@@ -448,12 +436,12 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
 
     // Compute remaining pixel batch for remaining resolutions (5x5, 9x9, 17x17, 33x33, ...)
     for (int l = 2, s = 2; l <= max_level; ++l, (s <<= 1U)) {
-        pooling_image_[l] = default_image;
+        images_[l] = default_image;
         int s_half = s / 2;
 #pragma omp parallel for
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                Pixel& pixel = pooling_image_[l][x + y * width];
+                Pixel& pixel = images_[l][x + y * width];
 
                 int left, right, top, bottom;
                 if (x - s_half < 0) {
@@ -501,18 +489,18 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
       |________|_|________|
 
 */
-                pixel.min = std::min(std::min(pooling_image_[l - 1][left + top * width].min,
-                                              pooling_image_[l - 1][right + top * width].min),
-                                     std::min(pooling_image_[l - 1][left + bottom * width].min,
-                                              pooling_image_[l - 1][right + bottom * width].min));
-                pixel.max = std::max(std::max(pooling_image_[l - 1][left + top * width].max,
-                                              pooling_image_[l - 1][right + top * width].max),
-                                     std::max(pooling_image_[l - 1][left + bottom * width].max,
-                                              pooling_image_[l - 1][right + bottom * width].max));
-                int unknown_factor = pooling_image_[l - 1][left + top * width].known
-                    + pooling_image_[l - 1][right + top * width].known
-                    + pooling_image_[l - 1][left + bottom * width].known
-                    + pooling_image_[l - 1][right + bottom * width].known;
+                pixel.min = std::min(std::min(images_[l - 1][left + top * width].min,
+                                              images_[l - 1][right + top * width].min),
+                                     std::min(images_[l - 1][left + bottom * width].min,
+                                              images_[l - 1][right + bottom * width].min));
+                pixel.max = std::max(std::max(images_[l - 1][left + top * width].max,
+                                              images_[l - 1][right + top * width].max),
+                                     std::max(images_[l - 1][left + bottom * width].max,
+                                              images_[l - 1][right + bottom * width].max));
+                int unknown_factor = images_[l - 1][left + top * width].known
+                    + images_[l - 1][right + top * width].known
+                    + images_[l - 1][left + bottom * width].known
+                    + images_[l - 1][right + bottom * width].known;
                 if (unknown_factor == 8) // All pixel are unknown -> 4 * unknown (2) = 8
                 {
                     pixel.known = Pixel::StatusKnown::Unknown; // unknown (2)
@@ -532,7 +520,7 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
 
     // Find max value at by iterating through coarsest kernel pixel batches touching each other
     const int s = 1 << (max_level - 1);
-    image_max_value_ = 0;
+    max_value_ = 0;
     for (int v = s; true; v += 2 * s) {
         if (v > height - s - 1) {
             v = height - s - 1;
@@ -542,9 +530,9 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
                 u = width - s - 1;
             }
             int pixel_pos = u + width * v;
-            Pixel pixel = pooling_image_[max_level][pixel_pos];
-            if (image_max_value_ < pixel.max) {
-                image_max_value_ = pixel.max;
+            Pixel pixel = images_[max_level][pixel_pos];
+            if (max_value_ < pixel.max) {
+                max_value_ = pixel.max;
             }
             if (u == width - s - 1) {
                 break;
@@ -612,7 +600,7 @@ DensePoolingImage<RangeImageLidar>::poolBoundingBox(int u_min, int u_max, int v_
                 }
 
                 int pixel_pos = u_fetch + width * v;
-                Pixel pixel = pooling_image_[level][pixel_pos];
+                Pixel pixel = images_[level][pixel_pos];
 
                 if (pixel_batch.max < pixel.max) {
                     pixel_batch.max = pixel.max;
@@ -651,7 +639,7 @@ DensePoolingImage<RangeImageLidar>::poolBoundingBox(int u_min, int u_max, int v_
                 }
 
                 int pixel_pos = u + width * v;
-                Pixel pixel = pooling_image_[level][pixel_pos];
+                Pixel pixel = images_[level][pixel_pos];
 
                 if (pixel_batch.max < pixel.max) {
                     pixel_batch.max = pixel.max;
