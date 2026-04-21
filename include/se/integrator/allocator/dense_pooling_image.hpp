@@ -8,7 +8,6 @@
 #ifndef SE_DENSE_POOLING_IMAGE
 #define SE_DENSE_POOLING_IMAGE
 
-#include <iostream>
 #include <se/common/timings.hpp>
 #include <se/sensor/sensor.hpp>
 

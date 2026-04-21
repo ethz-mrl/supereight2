@@ -10,37 +10,6 @@
 
 namespace se {
 
-
-
-template<typename SensorImplType>
-DensePoolingImage<SensorImplType>::DensePoolingImage(const se::Image<float>& /* depth_image */)
-{
-    std::cout << "DensePoolingImage not implemented" << std::endl;
-}
-
-
-
-template<typename SensorImplType>
-Pixel DensePoolingImage<SensorImplType>::conservativeQuery(
-    const Eigen::Vector2i& /* bb_min */,
-    const Eigen::Vector2i& /* bb_max */) const
-{
-    return Pixel::unknownPixel();
-}
-
-
-
-template<typename SensorImplType>
-Pixel DensePoolingImage<SensorImplType>::poolBoundingBox(int /* u_min */,
-                                                         int /* u_max */,
-                                                         int /* v_min */,
-                                                         int /* v_max */) const
-{
-    return Pixel::unknownPixel();
-}
-
-
-
 template<typename SensorImplType>
 bool DensePoolingImage<SensorImplType>::inImage(const int u, const int v) const
 {
