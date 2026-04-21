@@ -79,8 +79,7 @@ struct Pixel {
 };
 
 template<typename SensorImplType>
-class DensePoolingImage {
-    public:
+struct DensePoolingImage {
     DensePoolingImage(const se::Image<float>& depth_image);
 
     bool inImage(const int u, const int v) const;
