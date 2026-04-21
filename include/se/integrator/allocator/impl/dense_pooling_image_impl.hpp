@@ -53,7 +53,7 @@ inline DensePoolingImage<PinholeCamera>::DensePoolingImage(const se::Image<float
     }
 
     size_t num_pixel = image_width_ * image_height_;
-    Img default_image = std::vector<Pixel>(
+    std::vector<Pixel> default_image(
         num_pixel, Pixel::crossingKnownPixel()); // state_1 := crossing (1); state_2 := known (0)
 
     pooling_image_[1] = default_image;
@@ -391,7 +391,7 @@ inline DensePoolingImage<RangeImageLidar>::DensePoolingImage(const se::Image<flo
     }
 
     size_t num_pixel = image_width_ * image_height_;
-    Img default_image = std::vector<Pixel>(
+    std::vector<Pixel> default_image(
         num_pixel, Pixel::crossingKnownPixel()); // state_1 := crossing (1); state_2 := known (0)
 
     pooling_image_[1] = default_image;

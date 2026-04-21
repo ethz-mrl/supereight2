@@ -13,8 +13,6 @@
 
 namespace se {
 
-using Status = int;
-
 struct Pixel {
     // STATUS Crossing: Voxel image intersection
     enum StatusCrossing { Inside = 0, Crossing = 1, Outside = 2 };
@@ -83,9 +81,6 @@ struct Pixel {
 template<typename SensorImplType>
 class DensePoolingImage {
     public:
-    using Img = std::vector<Pixel>;
-    using Imgs = std::vector<Img>;
-
     DensePoolingImage(const se::Image<float>& depth_image);
 
     bool inImage(const int u, const int v) const;
@@ -113,7 +108,7 @@ class DensePoolingImage {
     int image_max_level_;
     int image_width_;
     int image_height_;
-    Imgs pooling_image_;
+    std::vector<std::vector<Pixel>> pooling_image_;
     Pixel::Value image_max_value_;
 };
 
