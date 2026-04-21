@@ -433,54 +433,8 @@ resolution with a 320x240 input image resolution.
 
 ## References
 
-If you use supereight2 in your work, please cite
-
-``` bibtex
-@Article{Vespa_RAL2018,
-  author  = "Vespa, Emanuele and Nikolov, Nikolay and Grimm, Marius and Nardi, Luigi and Kelly, Paul H. J. and Leutenegger, Stefan",
-  title   = "Efficient Octree-Based Volumetric {SLAM} Supporting Signed-Distance and Occupancy Mapping",
-  journal = "IEEE Robotics and Automation Letters",
-  year    = "2018",
-  month   = "April",
-  volume  = "3",
-  number  = "2",
-  pages   = "1144--1151",
-  issn    = "2377-3766",
-  doi     = "10.1109/LRA.2018.2792537",
-}
-```
-
-Additionally, if you are using MultiresOccupancy or MultiresTSDF, please cite
-
-``` bibtex
-@Article{Funk_RAL2021,
-  author   = "Funk, Nils and Tarrio, Juan and Papatheodorou, Sotiris and Popovi\'{c}, Marija and Alcantarilla, Pablo F. and Leutenegger, Stefan",
-  title    = "Multi-Resolution {3D} Mapping with Explicit Free Space Representation for Fast and Accurate Mobile Robot Motion Planning",
-  journal  = "IEEE Robotics and Automation Letters",
-  year     = "2021",
-  month    = "April",
-  volume   = "6",
-  number   = "2",
-  pages    = "3553--3560",
-  issn     = "2377-3766",
-  doi      = "10.1109/LRA.2021.3061989",
-
-}
-```
-or
-``` bibtex
-@InProceedings{Vespa_3DV2019,
-  author    = "Vespa, Emanuele and Funk, Nils and Kelly, Paul H. J. and Leutenegger, Stefan",
-  title     = "Adaptive-Resolution Octree-Based Volumetric {SLAM}",
-  booktitle = "International Conference on 3D Vision (3DV)",
-  year      = "2019",
-  month     = "September",
-  address   = "Qu\'{e}bec City, QC, Canada",
-  pages     = "654--662",
-  doi       = "10.1109/3DV.2019.00077",
-}
-```
-respectively.
+If you use supereight2 in your work, please cite the relevant paper from
+[doc/references.bib](./doc/references.bib).
 
 ## License
 
