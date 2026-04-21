@@ -80,33 +80,22 @@ struct Pixel {
 
 template<typename SensorImplType>
 struct DensePoolingImage {
+    const int width;
+    const int height;
+    const int max_level;
+
     DensePoolingImage(const se::Image<float>& depth_image);
 
     bool inImage(const int u, const int v) const;
     Pixel conservativeQuery(const Eigen::Vector2i& bb_min, const Eigen::Vector2i& bb_max) const;
     Pixel poolBoundingBox(int u_min, int u_max, int v_min, int v_max) const;
 
-    int width() const
-    {
-        return image_width_;
-    };
-    int height() const
-    {
-        return image_height_;
-    };
     Pixel::Value maxValue() const
     {
         return image_max_value_;
     };
-    int maxLevel() const
-    {
-        return image_max_level_;
-    }
 
     private:
-    int image_max_level_;
-    int image_width_;
-    int image_height_;
     std::vector<std::vector<Pixel>> pooling_image_;
     Pixel::Value image_max_value_;
 };
