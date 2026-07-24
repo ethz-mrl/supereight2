@@ -44,6 +44,7 @@ VolumeCarverAllocation
 VolumeCarver<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, BlockSize>,
              SensorT>::operator()()
 {
+    TICK("allocation-list")
     NodeType* root_ptr = static_cast<NodeType*>(octree_.getRoot());
     const int child_size = root_ptr->size / 2;
     octree_.allocateChildren(root_ptr);
@@ -60,6 +61,7 @@ VolumeCarver<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, BlockSiz
             octree_.aabbExtend(octant->coord, octant->size);
         }
     }
+    TOCK("allocation-list")
 
     return allocation_list_;
 }
