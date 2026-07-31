@@ -197,7 +197,7 @@ class Plotter:
 
     def _plot(self, stats: Stats) -> None:
         fig = plt.figure()
-        fig.canvas.set_window_title(os.path.basename(stats.filename))
+        fig.canvas.manager.set_window_title(os.path.basename(stats.filename))
 
         num_plots = len(self.plots)
         for i, plot_name in enumerate(self.plots):
