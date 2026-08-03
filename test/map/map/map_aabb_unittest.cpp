@@ -148,7 +148,7 @@ TEST(Map, aabb_ray_batch)
     // ========= Map INITIALIZATION  =========
     const float res = 0.05f;
     const float dim = 25.6f;
-    se::OccupancyMap<se::Res::Multi> map(Eigen::Vector3f::Constant(dim), res);
+    se::OccupancyMap<> map(Eigen::Vector3f::Constant(dim), res);
 
     // ========= Integrator INITIALIZATION  =========
     se::MapIntegrator integrator(map);

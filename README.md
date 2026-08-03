@@ -119,7 +119,7 @@ Example snippet
 se::Map<se::Data<se::Field::TSDF, se::Colour::Off, se::Id::Off>, se::Res::Single, 8> map_custom(config.map, config.data);
 se::TSDFMap<se::Res::Single> map(config.map, config.data)     tsdf_single_map(config.map, config.data);
 se::TSDFMap<se::Res::Multi> map(config.map, config.data)      tsdf_multi_map(config.map, config.data);
-se::OccupancyMap<se::Res::Multi> map(config.map, config.data) occupacny_multi_map(config.map, config.data);
+se::OccupancyMap<> map(config.map, config.data) occupancy_map(config.map, config.data);
 ```
 
 ### 2. Setting up a sensor

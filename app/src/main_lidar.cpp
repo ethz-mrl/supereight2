@@ -22,7 +22,7 @@ int main(int argc, char** argv)
             return 2;
         }
 
-        typedef se::OccupancyMap<se::Res::Multi> MapType;
+        typedef se::OccupancyMap<> MapType;
 
         // ========= Config & I/O INITIALIZATION  =========
         const std::string config_filename = argv[1];

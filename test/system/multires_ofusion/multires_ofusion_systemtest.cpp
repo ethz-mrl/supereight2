@@ -44,8 +44,8 @@ int main(int argc, char** argv)
 TEST(MultiResOFusionSystemTest, GetFieldInterpolation)
 {
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera> config(config_filename);
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera> config(config_filename);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -118,8 +118,8 @@ TEST(MultiResOFusionSystemTest, GetFieldInterpolation)
 TEST(MultiResOFusionSystemTest, GetField)
 {
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera> config(config_filename);
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera> config(config_filename);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -196,8 +196,8 @@ TEST(MultiResOFusionSystemTest, GetField)
 TEST(MultiResOFusionSystemTest, GetMaxField)
 {
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera> config(config_filename);
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera> config(config_filename);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -276,8 +276,8 @@ TEST(MultiResOFusionSystemTest, GetMaxField)
 TEST(MultiResOFusionSystemTest, MaskIntegration)
 {
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera> config(config_filename);
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera> config(config_filename);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -355,8 +355,8 @@ TEST(MultiResOFusionSystemTest, MaskIntegration)
 TEST(MultiResOFusionSystemTest, DeleteChildren)
 {
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera::Config> config(config_filename);
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera::Config> config(config_filename);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -427,7 +427,7 @@ TEST(MultiResOFusionSystemTest, Raycasting)
 {
     // Read the configuration
     const std::string config_filename(my_argv[1]);
-    se::Config<se::OccupancyMap<se::Res::Multi>, se::PinholeCamera> config(config_filename);
+    se::Config<se::OccupancyMap<>, se::PinholeCamera> config(config_filename);
 
     // Output files in a temporary directory.
     config.app.mesh_path = std::string(tmp + "/meshes");
@@ -444,7 +444,7 @@ TEST(MultiResOFusionSystemTest, Raycasting)
     se::perfstats.setFilestream(&log_file_stream);
 
     // Setup the map
-    se::OccupancyMap<se::Res::Multi> map(config.map, config.data);
+    se::OccupancyMap<> map(config.map, config.data);
 
     // Setup input images
     const Eigen::Vector2i input_img_res(config.sensor.width, config.sensor.height);

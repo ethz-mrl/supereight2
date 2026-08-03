@@ -35,7 +35,7 @@ TEST(Map, Gradient)
     data_config.field.k_sigma = 0.05f;
 
     // Create Map
-    se::OccupancyMap<se::Res::Multi> map(map_dim, map_res, data_config);
+    se::OccupancyMap<> map(map_dim, map_res, data_config);
     // Create a pinhole camera and uniform depth image
     const se::PinholeCamera sensor(sensor_config, 2);
     const se::Image<float> depth_img(
