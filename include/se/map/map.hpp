@@ -617,18 +617,18 @@ template<se::Field FldT = se::Field::TSDF,
 using MapD = Map<Data<FldT, ColB, IdB>, ResT, BlockSize>;
 
 
-// Occupancy map setups
+// Occupancy map setups (only se::Res::Multi is supported)
 template<se::Res ResT = se::Res::Multi, int BlockSize = 8>
-using OccupancyMap = Map<OccupancyData, ResT, BlockSize>;
+using OccupancyMap = Map<OccupancyData, se::Res::Multi, BlockSize>;
 
 template<se::Res ResT = se::Res::Multi, int BlockSize = 8>
-using OccupancyColMap = Map<OccupancyColData, ResT, BlockSize>;
+using OccupancyColMap = Map<OccupancyColData, se::Res::Multi, BlockSize>;
 
 template<se::Res ResT = se::Res::Multi, int BlockSize = 8>
-using OccupancyIdMap = Map<OccupancyIdData, ResT, BlockSize>;
+using OccupancyIdMap = Map<OccupancyIdData, se::Res::Multi, BlockSize>;
 
 template<se::Res ResT = se::Res::Multi, int BlockSize = 8>
-using OccupancyColIdMap = Map<OccupancyColIdData, ResT, BlockSize>;
+using OccupancyColIdMap = Map<OccupancyColIdData, se::Res::Multi, BlockSize>;
 
 
 // TSDF map setups
