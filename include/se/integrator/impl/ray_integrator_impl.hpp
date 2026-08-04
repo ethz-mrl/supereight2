@@ -437,13 +437,15 @@ template<se::Colour ColB, se::Id IdB, int BlockSize, typename SensorT>
 bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockSize>,
                    SensorT>::operator()()
 {
-    const Eigen::Vector3f ray_W = measurement_->T_WS * measurement_->ray_S;
-    ray_dir_W_ = ray_W.normalized();
+    Eigen::Vector3f ray_dir_W = measurement_->T_WS.linear() * measurement_->ray_S;
+    const Eigen::Vector3f point_W = ray_dir_W + measurement_->T_WS.translation();
+    ray_dir_W = ray_dir_W.normalized();
+    ray_dir_S_ = measurement_->ray_S.normalized();
 
-    // Transformation from the octree frame V (in voxels) to the sensor frame C (in meters).
-    const Eigen::Affine3f T_CV = measurement_->T_WS.inverse() * map_.getTWM()
+    // Transformation from the octree frame V (in voxels) to the sensor frame S (in meters).
+    const Eigen::Affine3f T_SV = measurement_->T_WS.inverse() * map_.getTWM()
         * Eigen::Scaling(map_.getRes()) * Eigen::Translation3f(g_sample_offset);
-    const float measurement_distance = ray_W.norm();
+    const float measurement_distance = measurement_->ray_S.norm();
 
 
     const float step_dist = map_.getRes() / 2.0f;
@@ -451,7 +453,7 @@ bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockS
     Eigen::Vector3i voxel_coord;
     std::vector<se::OctantBase*> block_ptrs;
     for (int i = -num_steps; i <= num_steps; i++) {
-        const Eigen::Vector3f integration_point = ray_W + i * step_dist * ray_dir_W_;
+        const Eigen::Vector3f integration_point = point_W + i * step_dist * ray_dir_W;
 
         if (map_.template pointToVoxel<se::Safe::On>(integration_point, voxel_coord)) {
             se::OctantBase* octant_ptr =
@@ -463,7 +465,7 @@ bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockS
             }
 
             //Now, we do the actual data update
-            updateBlock(octant_ptr, voxel_coord, T_CV, measurement_distance);
+            updateBlock(octant_ptr, voxel_coord, T_SV, measurement_distance);
             block_ptrs.push_back(octant_ptr);
         }
     }
@@ -478,7 +480,7 @@ template<se::Colour ColB, se::Id IdB, int BlockSize, typename SensorT>
 bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockSize>,
                    SensorT>::updateBlock(se::OctantBase* block_ptr,
                                          Eigen::Vector3i& voxel_coord,
-                                         const Eigen::Affine3f T_CV,
+                                         const Eigen::Affine3f T_SV,
                                          const float measurement_distance)
 {
     assert(block_ptr);
@@ -487,8 +489,8 @@ bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockS
     block.timestamp = timestamp_;
 
     // Compute the coordinates of the voxel sample position in the sensor frame.
-    const Eigen::Vector3f point_C = T_CV * voxel_coord.cast<float>();
-    const float voxel_distance = ray_dir_W_.dot(point_C);
+    const Eigen::Vector3f point_S = T_SV * voxel_coord.cast<float>();
+    const float voxel_distance = ray_dir_S_.dot(point_S);
 
     if (voxel_distance > measurement_->sensor->far_plane
         || voxel_distance < measurement_->sensor->near_plane) {
@@ -521,7 +523,6 @@ bool RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, BlockS
             data.id.update(measurement_->id.value(), map_.getDataConfig().field.max_weight);
         }
     }
-
     return true;
 }
 

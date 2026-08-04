@@ -22,7 +22,7 @@ class RayIntegrator {
     RayIntegrator(MapT& /* map */,
                   const RayMeasurement<SensorT>& /*ray_measurement*/,
                   const timestamp_t /* timestamp */,
-                  std::unordered_set<const OctantBase*>* const /*updated_octants = nullptr*/){};
+                  std::unordered_set<const OctantBase*>* const /*updated_octants = nullptr*/) {};
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 };
@@ -234,7 +234,7 @@ class RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, Block
 
     bool updateBlock(se::OctantBase* block_ptr,
                      Eigen::Vector3i& voxel_coord,
-                     const Eigen::Affine3f T_CV,
+                     const Eigen::Affine3f T_SV,
                      const float measurement_distance);
 
     MapType& map_;
@@ -244,7 +244,7 @@ class RayIntegrator<Map<Data<se::Field::TSDF, ColB, IdB>, se::Res::Single, Block
     RayIntegratorConfig config_;
 
     const RayMeasurement<SensorT>* measurement_;
-    Eigen::Vector3f ray_dir_W_;
+    Eigen::Vector3f ray_dir_S_;
 
     const float map_res_;
 
