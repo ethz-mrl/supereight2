@@ -154,9 +154,14 @@ struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>> {
         return octant_ptr->timestamp >= time_stamp_;
     }
 
+    bool doIgnore(OctantBase* octant_ptr)
+    {
+        return octant_ptr->timestamp < time_stamp_;
+    }
+
     const timestamp_t time_stamp_;
 
-    static constexpr bool has_ignore_condition = false;
+    static constexpr bool has_ignore_condition = true;
 };
 
 

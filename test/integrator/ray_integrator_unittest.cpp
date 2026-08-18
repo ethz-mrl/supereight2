@@ -349,10 +349,10 @@ TEST(RayIntegrator, MultiRayTSDF)
 
     // ========= Integration (Batched)
     std::unordered_set<const se::OctantBase*> updated_octants;
-    integrator.integrateRayBatch(0, rayBatch, &updated_octants);
+    integrator.integrateRayBatch(3, rayBatch, &updated_octants);
     std::cout << "Number of updated octants: " << updated_octants.size() << std::endl;
     // Un-Comment if needed for debugging
-    map.getOctree().saveStructure(tmp_ + "/batch_ray_structure.ply");
+    // map.getOctree().saveStructure(tmp_ + "/batch_ray_structure.ply");
     map.getOctree().saveMesh(tmp_ + "/batch_ray_mesh.ply");
 
     std::queue<const se::TSDFMap<>::NodeType*> nodes;
@@ -361,6 +361,7 @@ TEST(RayIntegrator, MultiRayTSDF)
         static_cast<const se::TSDFMap<>::NodeType*>(map.getOctree().getRoot());
     ASSERT_TRUE(root);
     nodes.push(root);
+    ASSERT_EQ(root->timestamp, 3);
 
     // Traverse the octree breadth-first from the root and test propagation at the node level.
     int counter = 0;

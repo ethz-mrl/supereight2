@@ -32,8 +32,7 @@ void propagateBlockUp(const OctreeT& /* octree */,
     const Eigen::Vector3i block_coord = block_ptr->coord;
     const int block_size = BlockType::size;
 
-    for (int child_scale = init_scale; child_scale < scale::from_size(block_size);
-         ++child_scale) {
+    for (int child_scale = init_scale; child_scale < scale::from_size(block_size); ++child_scale) {
         const int child_stride = scale::to_size(child_scale);
         const int parent_stride = 2 * child_stride;
 
@@ -52,16 +51,16 @@ void propagateBlockUp(const OctreeT& /* octree */,
                                     parent_coord + Eigen::Vector3i(i, j, k);
                                 child_data[child_idx++] = block_ptr->data(child_coord, child_scale);
                             } // i
-                        }     // j
-                    }         // k
+                        } // j
+                    } // k
 
                     DataUnionType parent_data_union =
                         block_ptr->dataUnion(parent_coord, child_scale + 1);
 
                     aggregate_children_funct(parent_data_union, child_data);
                 } // x
-            }     // y
-        }         // z
+            } // y
+        } // z
 
     } // scale
 }
@@ -106,94 +105,45 @@ void propagateBlockDown(const OctreeT& octree,
 
                                 child_funct(octree, block_ptr, child_data_union, parent_data_union);
                             } // i
-                        }     // j
-                    }         // k
+                        } // j
+                    } // k
 
                     parent_funct(octree, block_ptr, parent_data_union);
                 } // x
-            }     // y
-        }         // z
-    }             // scale
-}
-
-
-
-template<typename PropagateF>
-void propagateToRoot(std::vector<std::unordered_set<se::OctantBase*>> octant_ptrs,
-                     PropagateF& propagate_funct)
-{
-    for (int d = octant_ptrs.size() - 1; d > 0; d--) {
-        std::unordered_set<se::OctantBase*> child_ptrs_at_depth = octant_ptrs[d];
-        std::unordered_set<se::OctantBase*>::iterator child_ptr_itr;
-
-        for (child_ptr_itr = child_ptrs_at_depth.begin();
-             child_ptr_itr != child_ptrs_at_depth.end();
-             ++child_ptr_itr) {
-            se::OctantBase* child_ptr = *child_ptr_itr;
-            se::OctantBase* parent_ptr = child_ptr->parent();
-            assert(parent_ptr);
-
-            propagate_funct(child_ptr, parent_ptr);
-
-            octant_ptrs[d - 1].insert(parent_ptr);
-        }
-
-    } // d
-}
-
-
-
-template<typename PropagateF>
-void propagateToRoot(std::vector<se::OctantBase*>& octant_ptrs, PropagateF& propagate_funct)
-{
-    TICK("propagate-nodes-vector")
-
-    std::unordered_set<se::OctantBase*> child_ptrs;
-    std::unordered_set<se::OctantBase*> parent_ptrs;
-
-    for (const auto& child_ptr : octant_ptrs) {
-        se::OctantBase* parent_ptr = child_ptr->parent();
-        assert(parent_ptr);
-
-        if (child_ptr->timestamp > parent_ptr->timestamp) {
-            parent_ptr->timestamp = child_ptr->timestamp;
-            child_ptrs.insert(parent_ptr);
-        }
-    } // block_ptrs
-
-    while (!parent_ptrs.empty()) {
-        std::unordered_set<se::OctantBase*>::iterator child_ptr_itr;
-
-        for (child_ptr_itr = child_ptrs.begin(); child_ptr_itr != child_ptrs.end();
-             ++child_ptr_itr) {
-            se::OctantBase* child_ptr = *child_ptr_itr;
-            se::OctantBase* parent_ptr = child_ptr->parent();
-
-            if (parent_ptr) {
-                propagate_funct(child_ptr, parent_ptr);
-                parent_ptrs.insert(parent_ptr);
-            }
-        }
-
-        std::swap(child_ptrs, parent_ptrs);
-        parent_ptrs.clear();
-
-    } // while
-
-    TOCK("propagate-nodes-vector")
+            } // y
+        } // z
+    } // scale
 }
 
 
 
 static inline void propagateTimeStampToRoot(std::vector<se::OctantBase*>& octant_ptrs)
 {
-    auto time_step_prop = [](se::OctantBase* child_ptr, se::OctantBase* parent_ptr) {
-        if (child_ptr->timestamp > parent_ptr->timestamp) {
-            parent_ptr->timestamp = child_ptr->timestamp;
-        }
-    };
+    TICK("propagate-nodes-vector")
 
-    propagateToRoot(octant_ptrs, time_step_prop);
+    std::unordered_set<se::OctantBase*> child_ptrs(octant_ptrs.begin(), octant_ptrs.end());
+    std::unordered_set<se::OctantBase*> parent_ptrs;
+
+
+    do {
+        std::unordered_set<se::OctantBase*>::iterator child_ptr_itr;
+        parent_ptrs.clear();
+
+        for (child_ptr_itr = child_ptrs.begin(); child_ptr_itr != child_ptrs.end();
+             ++child_ptr_itr) {
+            se::OctantBase* child_ptr = *child_ptr_itr;
+            se::OctantBase* parent_ptr = child_ptr->parent();
+
+            if (parent_ptr && parent_ptr->timestamp < child_ptr->timestamp) {
+                parent_ptr->timestamp = child_ptr->timestamp;
+                parent_ptrs.insert(parent_ptr);
+            }
+        }
+
+        std::swap(child_ptrs, parent_ptrs);
+    } while (!parent_ptrs.empty());
+
+    TOCK("propagate-nodes-vector")
 }
 
 
