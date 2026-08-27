@@ -20,6 +20,7 @@ RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, BlockSi
                                           updated_octants) :
         map_(map),
         octree_(map.getOctree()),
+        octree_size_(static_cast<unsigned int>(octree_.getSize())),
         node_set_(octree_.getBlockDepth()),
         config_(map),
         measurement_(&ray_measurement),
@@ -70,6 +71,7 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
     three_sigma_ =
         compute_three_sigma(ray_dist_, config_.sigma_min, config_.sigma_max, map_.getDataConfig());
     last_visited_voxel_ = Eigen::Vector3i::Constant(-1);
+    cached_block_ptr_ = nullptr;
     timestamp_ = timestamp;
     return true;
 }
@@ -175,21 +177,8 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
 
 
     while (ray_dist > min_update_dist) {
-        // Compute if in free space and once in free it will never be again in other state
-        if (ray_state != se::RayState::FreeSpace) {
-            ray_state = computeVariance(ray_dist);
-        }
-
         // Convert from sensor to Map World Frame
         const Eigen::Vector3i voxel_coord = r_i_M_voxel.cast<int>();
-
-        if (!octree_.contains(voxel_coord)) {
-            // Outside the map, skip ahead until we are back inside it.
-            ray_dist -= free_space_step;
-            r_i_M_voxel -= step_M_voxel * scale::to_size(free_space_scale_);
-            continue;
-        }
-
         if (voxel_coord == last_visited_voxel_) {
             // can jump to next sample
             int scale_size = scale::to_size(computed_integration_scale_);
@@ -198,6 +187,18 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
             continue;
         }
         last_visited_voxel_ = voxel_coord;
+
+        // Compute if in free space and once in free it will never be again in other state
+        if (ray_state != se::RayState::FreeSpace) {
+            ray_state = computeVariance(ray_dist);
+        }
+
+        if (!isInOctree(voxel_coord)) {
+            // Outside the map, skip ahead until we are back inside it.
+            ray_dist -= free_space_step;
+            r_i_M_voxel -= step_M_voxel * scale::to_size(free_space_scale_);
+            continue;
+        }
 
         if ((*this)(ray_dist, voxel_coord, ray_state, octree_.getRoot())) {
             //Since both r_i_S and ray_dir_S are on the same vector, we can directly subtract them without doing vector ops
@@ -254,56 +255,37 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
                                         se::RayState rayState,
                                         se::OctantBase* octant_ptr)
 {
-    /// (1.a) Determine closest currently allocated octant
-    se::OctantBase* finest_octant_ptr = se::fetcher::finest_octant<OctreeType>(
-        voxel_coord, 0, octant_ptr); // up to scale 0 meaning down to finest resolution
+    /// (1) Find the block containing voxel_coord. Consecutive samples along a ray usually fall in
+    /// the same block, so try the cached one before descending the octree again.
+    BlockType* block_ptr = cached_block_ptr_;
 
-    /// (1.b) Check if block level is already reached
-    if (finest_octant_ptr->is_block) {
-        /// ALREADY BLOCK-LEVEL -> DO update here
-        /// (2.a) Determine Integration Scale
-        // compute integration scale
-        BlockType* block_ptr = static_cast<BlockType*>(finest_octant_ptr);
-        // The last integration scale
-        const int last_scale = (block_ptr->min_scale == -1) ? 0 : block_ptr->current_scale;
+    if (!isInCachedBlock(voxel_coord)) {
+        /// (1.a) Determine closest currently allocated octant
+        se::OctantBase* finest_octant_ptr = se::fetcher::finest_octant<OctreeType>(
+            voxel_coord, 0, octant_ptr); // up to scale 0 meaning down to finest resolution
 
-        // Compute the point of the block centre in the sensor frame ToDo: is this needed? Can't we just use the point in sensor frame?
-        const unsigned int block_size = BlockType::size;
-        const Eigen::Vector3i block_coord = block_ptr->coord;
-        Eigen::Vector3f block_centre_point_W;
-        map_.voxelToPoint(block_coord, block_size, block_centre_point_W);
-        const Eigen::Vector3f block_centre_point_S = T_SW_ * block_centre_point_W;
-
-        // Determine Integration Scale
-        int computed_integration_scale;
-        if (rayState == se::RayState::FreeSpace && block_ptr->min_scale != -1) {
-            // The block has been already updated, do the free space update at its
-            // current scale.
-            computed_integration_scale = block_ptr->current_scale;
-        }
-        else {
-            computed_integration_scale =
-                measurement_->sensor->blockIntegrationScale(block_centre_point_S,
-                                                            map_res_,
-                                                            last_scale,
-                                                            block_ptr->min_scale,
-                                                            block_ptr->max_scale);
-            if (rayState == se::RayState::FreeSpace) {
-                // The block hasn't been updated before, update as free at a
-                // scale no finer than free_space_scale_.
-                computed_integration_scale =
-                    std::max(free_space_scale_, computed_integration_scale);
+        /// (1.b) Check if block level is already reached
+        if (!finest_octant_ptr->is_block) {
+            auto* node_ptr = static_cast<NodeType*>(finest_octant_ptr);
+            if (rayState == se::RayState::FreeSpace && node_ptr->max_data.field.observed) {
+                return false;
             }
+            octree_.allocateChildren(node_ptr);
+            return (*this)(ray_sample_distance, voxel_coord, rayState, finest_octant_ptr);
         }
 
-        /// (2.b) Update Block
-        updateBlock(finest_octant_ptr,
-                    const_cast<Eigen::Vector3i&>(voxel_coord),
-                    computed_integration_scale,
-                    ray_sample_distance);
-        computed_integration_scale_ = computed_integration_scale;
+        /// (1.c) Block level reached, cache it for the following samples. The block centre in the
+        /// sensor frame only depends on the block and on T_SW_, both fixed while the cache is
+        /// valid.
+        block_ptr = static_cast<BlockType*>(finest_octant_ptr);
+        Eigen::Vector3f block_centre_point_W;
+        map_.voxelToPoint(block_ptr->coord, BlockType::size, block_centre_point_W);
+        cached_block_ptr_ = block_ptr;
+        cached_block_coord_ = block_ptr->coord;
+        cached_block_centre_S_ = T_SW_ * block_centre_point_W;
 
-        /// (2.c) Save block for later up-propagation (only save once)
+        /// (1.d) Save block for later up-propagation (only save once). A cache hit is never the
+        /// first visit to a block, so this only has to run on a miss.
         auto [it, inserted] = updated_blocks_set_.insert(finest_octant_ptr);
         if (inserted) {
             updated_blocks_vector_.push_back(finest_octant_ptr);
@@ -312,14 +294,37 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
             }
         }
     }
-    else {
-        auto* node_ptr = static_cast<NodeType*>(finest_octant_ptr);
-        if (rayState == se::RayState::FreeSpace && node_ptr->max_data.field.observed) {
-            return false;
-        }
-        octree_.allocateChildren(node_ptr);
-        return (*this)(ray_sample_distance, voxel_coord, rayState, finest_octant_ptr);
+
+    /// (2.a) Determine Integration Scale
+    // The last integration scale
+    const int last_scale = (block_ptr->min_scale == -1) ? 0 : block_ptr->current_scale;
+
+    int computed_integration_scale;
+    if (rayState == se::RayState::FreeSpace && block_ptr->min_scale != -1) {
+        // The block has been already updated, do the free space update at its
+        // current scale.
+        computed_integration_scale = block_ptr->current_scale;
     }
+    else {
+        computed_integration_scale =
+            measurement_->sensor->blockIntegrationScale(cached_block_centre_S_,
+                                                        map_res_,
+                                                        last_scale,
+                                                        block_ptr->min_scale,
+                                                        block_ptr->max_scale);
+        if (rayState == se::RayState::FreeSpace) {
+            // The block hasn't been updated before, update as free at a
+            // scale no finer than free_space_scale_.
+            computed_integration_scale = std::max(free_space_scale_, computed_integration_scale);
+        }
+    }
+
+    /// (2.b) Update Block
+    updateBlock(block_ptr,
+                const_cast<Eigen::Vector3i&>(voxel_coord),
+                computed_integration_scale,
+                ray_sample_distance);
+    computed_integration_scale_ = computed_integration_scale;
 
     return true;
 }
@@ -371,16 +376,16 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
         block_ptr->deleteUpTo(integration_scale);
     }
 
-    /// Determine voxels to be updated
-    const unsigned int integration_stride = 1
-        << integration_scale; // 1 for scale 0, 2 for scale 1, 4 for scale 2 etc.
     ///< Number of voxels per dimension that has to be updated at integration scale
     const unsigned int size_at_integration_scale_li = BlockType::size >> integration_scale;
     ///< Size of the block at integration scale
     const unsigned int size_at_integration_scale_sq = se::math::sq(size_at_integration_scale_li);
     ///< Squared size of the block at integration scale
 
-    const Eigen::Vector3i offset_coords = (voxel_coords - block_coord) / integration_stride;
+    const Eigen::Vector3i diff = voxel_coords - block_coord;
+    const Eigen::Vector3i offset_coords(diff.x() >> integration_scale,
+                                        diff.y() >> integration_scale,
+                                        diff.z() >> integration_scale);
 
     const int voxel_idx = offset_coords.x() + size_at_integration_scale_li * offset_coords.y()
         + size_at_integration_scale_sq * offset_coords.z();

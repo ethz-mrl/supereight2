@@ -141,8 +141,42 @@ class RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, B
                      int desired_scale,
                      float sample_dist);
 
+    /**
+    * \brief Test whether voxel_coord lies inside the currently cached block.
+    *
+    * \param[in] voxel_coord    The voxel coordinates of the current sample along the ray.
+    * \return True if the cache is valid and contains voxel_coord.
+    */
+    bool isInCachedBlock(const Eigen::Vector3i& voxel_coord) const
+    {
+        if (!cached_block_ptr_) {
+            return false;
+        }
+        // A negative offset wraps around to a large unsigned value, so a single unsigned
+        // comparison per axis tests both bounds at once.
+        const Eigen::Vector3i offset = voxel_coord - cached_block_coord_;
+        constexpr unsigned int block_size = BlockType::size;
+        return static_cast<unsigned int>(offset.x()) < block_size
+            && static_cast<unsigned int>(offset.y()) < block_size
+            && static_cast<unsigned int>(offset.z()) < block_size;
+    }
+
+    /**
+    * \brief Test whether voxel_coord lies inside the octree. If values are negative
+    * by casting to uint they become positive and to max. Then it is easy to test if they are in
+    * the octree
+    */
+    bool isInOctree(const Eigen::Vector3i& voxel_coord) const
+    {
+        return static_cast<unsigned int>(voxel_coord.x()) < octree_size_
+            && static_cast<unsigned int>(voxel_coord.y()) < octree_size_
+            && static_cast<unsigned int>(voxel_coord.z()) < octree_size_;
+    }
+
     MapType& map_;
     OctreeType& octree_;
+    /// octree_.getSize(), cached to keep the per-sample bounds test off the octree object.
+    const unsigned int octree_size_;
 
     std::vector<std::set<se::OctantBase*>> node_set_;
     std::vector<se::OctantBase*> updated_blocks_vector_;
@@ -154,6 +188,14 @@ class RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, B
     const RayMeasurement<SensorT>* measurement_;
     Eigen::Vector3i last_visited_voxel_;
     Eigen::Isometry3f T_SW_;
+
+    // Cache of the block updated by the previous sample. Consecutive samples along a ray usually
+    // fall in the same block, so this avoids repeating the octree descent, the block centre
+    // computation and the updated-block bookkeeping for each of them. Reset by resetIntegrator()
+    // because cached_block_centre_S_ depends on T_SW_, which changes with every ray.
+    BlockType* cached_block_ptr_ = nullptr;
+    Eigen::Vector3i cached_block_coord_ = Eigen::Vector3i::Constant(-1);
+    Eigen::Vector3f cached_block_centre_S_ = Eigen::Vector3f::Zero();
 
     const float map_res_;
 
