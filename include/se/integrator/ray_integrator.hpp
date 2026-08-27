@@ -120,13 +120,13 @@ class RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, B
     * \note se::Lidar implementation
     *
     * \tparam SensorTDummy
-    * \param[in] ray_sample     The current sample point along the ray
+    * \param[in] ray_sample_distance     The current sample point distance along the ray
     * \param[in] voxel_coord    The voxel coordinates of the current sample along the ray
     * \param[in] rayState       The state along the ray (is it free space?)
     * \param[in] octant_ptr     Starting point for tree traversal
     * \return False if ray-casting can be terminated (e.g. in case a large free-space leaf node is traversed). True otherwise.
     */
-    bool operator()(const Eigen::Vector3f& ray_sample,
+    bool operator()(const float ray_sample_distance,
                     const Eigen::Vector3i& voxel_coord,
                     se::RayState rayState,
                     se::OctantBase* octant_ptr);

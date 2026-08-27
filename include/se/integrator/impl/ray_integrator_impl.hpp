@@ -133,33 +133,78 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
         }
     }
 
-    /// (5) "Inverted" Ray-Casting. Starting from extended ray measurement towards the sensor
-    Eigen::Vector3f r_i_S = max_update_dist * ray_dir_S;
-    Eigen::Vector3f r_i_W;
+    //Now we bring the point to the first point where we can start integrating
+    const float free_space_step = 0.5f * map_res_ * scale::to_size(free_space_scale_);
+    float ray_dist = max_update_dist;
+    Eigen::Vector3f r_i_S = ray_dist * ray_dir_S;
+    while (!map_.contains(T_WS * r_i_S)) {
+        // Outside Map, before we had a break, now we have to check when we are getting into the map
+        ray_dist -= free_space_step;
+        if (ray_dist <= min_update_dist) {
+            // The ray never enters the map, there is nothing to integrate.
+            return;
+        }
+        r_i_S = ray_dist * ray_dir_S;
+    }
 
-    while (r_i_S.norm() > min_update_dist) {
-        // Compute if in free space
-        se::RayState ray_state = computeVariance(r_i_S.norm());
+
+
+    /// (5) "Inverted" Ray-Casting. Starting from extended ray measurement towards the sensor
+    se::RayState ray_state = se::RayState::Undefined;
+
+    /*To reduce the number of computations that we have to do int pointToVoxel, we can directly update 
+    r_i_W in voxel coords. We have r_i_W = T_WS * r_i_S and from world coordinates to voxel we have to do:
+    r_i_W_voxel = T_MW * T_WS * r_i_S / resolution followed by a casting to int. 
+    Then in each update we are doing r_i_S -= 0.5 * map_res * k * ray_dir_S
+    Which means that each time we do r_i_W_voxel
+    r_I_M_voxel = T_MW * T_WS * r_i_S / resolution - (T_MW * T_WS).C() * (iter * 0.5 * map_res * k * ray_dir_S) / resolution
+    Where the only things that we will not know beforehand are the number of iterations we will have to do and k while the rest are constant
+    We can precompute:
+    step_voxel = (T_MW * T_WS).C() * 0.5 * map_res * ray_dir_S / resolution
+    Since in step_voxel map_res and resolution are the same:
+    step_voxel = (T_MW * T_WS).c() * 0.5 * ray_dir_S
+    Afterwards, we just need to do
+    voxel_coord = (r_i_M_voxel_orig - iter * k * step_voxel).cast<int>()
+    this reduces the number of divisions we have to do, and the number of 4x4 matrix ops we need to do too
+
+    */
+    const Eigen::Isometry3f T_MS = map_.getTMW() * T_WS;
+    Eigen::Vector3f r_i_M_voxel = (T_MS * r_i_S) / map_res_;
+    // ray_dir_S is a direction, so only the rotation of T_MS may be applied to it.
+    const Eigen::Vector3f step_M_voxel = (T_MS.linear() * ray_dir_S) * 0.5f;
+
+
+    while (ray_dist > min_update_dist) {
+        // Compute if in free space and once in free it will never be again in other state
+        if (ray_state != se::RayState::FreeSpace) {
+            ray_state = computeVariance(ray_dist);
+        }
 
         // Convert from sensor to Map World Frame
-        r_i_W = T_WS * r_i_S;
-        Eigen::Vector3i voxel_coord;
-        if (!map_.template pointToVoxel<se::Safe::On>(r_i_W, voxel_coord)) {
-            // Outside Map, before we had a break, now we have to check when we are getting into the map
-            r_i_S -= 0.5 * map_res_ * scale::to_size(free_space_scale_) * ray_dir_S;
+        const Eigen::Vector3i voxel_coord = r_i_M_voxel.cast<int>();
+
+        if (!octree_.contains(voxel_coord)) {
+            // Outside the map, skip ahead until we are back inside it.
+            ray_dist -= free_space_step;
+            r_i_M_voxel -= step_M_voxel * scale::to_size(free_space_scale_);
             continue;
-            // break;
         }
 
         if (voxel_coord == last_visited_voxel_) {
             // can jump to next sample
-            r_i_S -= 0.5 * map_res_ * scale::to_size(computed_integration_scale_) * ray_dir_S;
+            int scale_size = scale::to_size(computed_integration_scale_);
+            ray_dist -= 0.5 * map_res_ * scale_size;
+            r_i_M_voxel -= step_M_voxel * scale_size;
             continue;
         }
         last_visited_voxel_ = voxel_coord;
 
-        if ((*this)(r_i_S, voxel_coord, ray_state, octree_.getRoot())) {
-            r_i_S -= 0.5 * map_res_ * scale::to_size(computed_integration_scale_) * ray_dir_S;
+        if ((*this)(ray_dist, voxel_coord, ray_state, octree_.getRoot())) {
+            //Since both r_i_S and ray_dir_S are on the same vector, we can directly subtract them without doing vector ops
+            int scale_size = scale::to_size(computed_integration_scale_);
+            ray_dist -= 0.5 * map_res_ * scale_size;
+            r_i_M_voxel -= step_M_voxel * scale_size;
+
             // Nothing else to do...
         }
         else {
@@ -204,7 +249,7 @@ se::RayState RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::M
 
 template<se::Colour ColB, se::Id IdB, int BlockSize, typename SensorT>
 bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, BlockSize>,
-                   SensorT>::operator()(const Eigen::Vector3f& ray_sample,
+                   SensorT>::operator()(const float ray_sample_distance,
                                         const Eigen::Vector3i& voxel_coord,
                                         se::RayState rayState,
                                         se::OctantBase* octant_ptr)
@@ -255,7 +300,7 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
         updateBlock(finest_octant_ptr,
                     const_cast<Eigen::Vector3i&>(voxel_coord),
                     computed_integration_scale,
-                    ray_sample.norm());
+                    ray_sample_distance);
         computed_integration_scale_ = computed_integration_scale;
 
         /// (2.c) Save block for later up-propagation (only save once)
@@ -273,7 +318,7 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
             return false;
         }
         octree_.allocateChildren(node_ptr);
-        return (*this)(ray_sample, voxel_coord, rayState, finest_octant_ptr);
+        return (*this)(ray_sample_distance, voxel_coord, rayState, finest_octant_ptr);
     }
 
     return true;
