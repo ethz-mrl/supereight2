@@ -13,9 +13,6 @@
 
 namespace se {
 
-template<typename DerivedT>
-struct BaseTraits;
-
 /** \brief Iterates over all valid data in the octree at the last scale it
  * was updated at.
  * The iterator performs a depth-first traversal of the octree. To use it
@@ -31,9 +28,8 @@ struct BaseTraits;
  * \note Changes to the se::Octree while iterating will result in strange
  * behavior.
  */
-template<typename DerivedT>
+template<typename DerivedT, typename OctreeType>
 struct BaseIterator {
-    typedef typename BaseTraits<DerivedT>::OctreeType OctreeType;
     typedef typename OctreeType::NodeType NodeType;
 
     BaseIterator& operator++();
@@ -70,9 +66,9 @@ struct BaseIterator {
 
 
 template<typename OctreeT>
-struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>> {
+struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>, OctreeT> {
     OctreeIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<OctreeIterator<OctreeT>>(octree_ptr)
+            BaseIterator<OctreeIterator<OctreeT>, OctreeT>(octree_ptr)
     {
         this->nextData();
     }
@@ -88,9 +84,9 @@ struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>> {
 
 
 template<typename OctreeT>
-struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>> {
+struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>, OctreeT> {
     NodesIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<NodesIterator<OctreeT>>(octree_ptr)
+            BaseIterator<NodesIterator<OctreeT>, OctreeT>(octree_ptr)
     {
         this->nextData();
     }
@@ -106,9 +102,9 @@ struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>> {
 
 
 template<typename OctreeT>
-struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>> {
+struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>, OctreeT> {
     BlocksIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<BlocksIterator<OctreeT>>(octree_ptr)
+            BaseIterator<BlocksIterator<OctreeT>, OctreeT>(octree_ptr)
     {
         this->nextData();
     }
@@ -124,9 +120,9 @@ struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>> {
 
 
 template<typename OctreeT>
-struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>> {
+struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>, OctreeT> {
     LeavesIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<LeavesIterator<OctreeT>>(octree_ptr)
+            BaseIterator<LeavesIterator<OctreeT>, OctreeT>(octree_ptr)
     {
         this->nextData();
     }
@@ -142,9 +138,9 @@ struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>> {
 
 
 template<typename OctreeT>
-struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>> {
+struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>, OctreeT> {
     UpdateIterator(OctreeT* const octree_ptr = nullptr, const timestamp_t time_stamp = 0) :
-            BaseIterator<UpdateIterator<OctreeT>>(octree_ptr), time_stamp_(time_stamp)
+            BaseIterator<UpdateIterator<OctreeT>, OctreeT>(octree_ptr), time_stamp_(time_stamp)
     {
         this->nextData();
     }
@@ -166,15 +162,15 @@ struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>> {
 
 
 template<typename MapT, typename SensorT>
-struct FrustumIterator : public BaseIterator<FrustumIterator<MapT, SensorT>> {
-    typedef typename MapT::OctreeType OctreeType;
-
-    FrustumIterator() : BaseIterator<FrustumIterator<MapT, SensorT>>()
+struct FrustumIterator
+        : public BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType> {
+    FrustumIterator() : BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType>()
     {
     }
 
     FrustumIterator(MapT& map, const SensorT& sensor, const Eigen::Isometry3f& T_SM) :
-            BaseIterator<FrustumIterator<MapT, SensorT>>(&map.getOctree()),
+            BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType>(
+                &map.getOctree()),
             map_ptr_(&map),
             sensor_ptr_(&sensor),
             T_SM_(T_SM)
@@ -207,51 +203,6 @@ struct FrustumIterator : public BaseIterator<FrustumIterator<MapT, SensorT>> {
     MapT* map_ptr_;
     const SensorT* sensor_ptr_;
     const Eigen::Isometry3f T_SM_; // TODO: Needs to be ref?
-};
-
-
-// Declare and define a base_traits specialization for the octree iterator:
-template<typename OctreeT>
-struct BaseTraits<OctreeIterator<OctreeT>> {
-    typedef OctreeT OctreeType;
-};
-
-
-
-// Declare and define a base_traits specialization for the nodes iterator:
-template<typename OctreeT>
-struct BaseTraits<NodesIterator<OctreeT>> {
-    typedef OctreeT OctreeType;
-};
-
-
-
-// Declare and define a base_traits specialization for the block iterator:
-template<typename OctreeT>
-struct BaseTraits<BlocksIterator<OctreeT>> {
-    typedef OctreeT OctreeType;
-};
-
-
-
-// Declare and define a base_traits specialization for the leaves iterator:
-template<typename OctreeT>
-struct BaseTraits<LeavesIterator<OctreeT>> {
-    typedef OctreeT OctreeType;
-};
-
-
-
-// Declare and define a base_traits specialization for the update iterator:
-template<typename OctreeT>
-struct BaseTraits<UpdateIterator<OctreeT>> {
-    typedef OctreeT OctreeType;
-};
-
-// Declare and define a base_traits specialization for the update iterator:
-template<typename MapT, typename SensorT>
-struct BaseTraits<FrustumIterator<MapT, SensorT>> {
-    typedef typename MapT::OctreeType OctreeType;
 };
 
 

@@ -12,8 +12,8 @@ namespace se {
 
 
 
-template<typename DerivedT>
-BaseIterator<DerivedT>::BaseIterator(OctreeType* const octree_ptr) : octree_ptr_(octree_ptr)
+template<typename DerivedT, typename OctreeT>
+BaseIterator<DerivedT, OctreeT>::BaseIterator(OctreeT* const octree_ptr) : octree_ptr_(octree_ptr)
 {
     if (octree_ptr_) {
         assert(octree_ptr_->getRoot());
@@ -23,8 +23,8 @@ BaseIterator<DerivedT>::BaseIterator(OctreeType* const octree_ptr) : octree_ptr_
 
 
 
-template<typename DerivedT>
-BaseIterator<DerivedT>& BaseIterator<DerivedT>::operator++()
+template<typename DerivedT, typename OctreeT>
+BaseIterator<DerivedT, OctreeT>& BaseIterator<DerivedT, OctreeT>::operator++()
 {
     nextData();
     return *this;
@@ -32,18 +32,18 @@ BaseIterator<DerivedT>& BaseIterator<DerivedT>::operator++()
 
 
 
-template<typename DerivedT>
-BaseIterator<DerivedT> BaseIterator<DerivedT>::operator++(int)
+template<typename DerivedT, typename OctreeT>
+BaseIterator<DerivedT, OctreeT> BaseIterator<DerivedT, OctreeT>::operator++(int)
 {
-    BaseIterator<DerivedT> previous_state(*this);
+    BaseIterator<DerivedT, OctreeT> previous_state(*this);
     nextData();
     return previous_state;
 }
 
 
 
-template<typename DerivedT>
-bool BaseIterator<DerivedT>::operator==(const BaseIterator& other) const
+template<typename DerivedT, typename OctreeT>
+bool BaseIterator<DerivedT, OctreeT>::operator==(const BaseIterator& other) const
 {
     // The volume_ is obtained from the current place in the octree so checking
     // it would be redundant.
@@ -53,24 +53,24 @@ bool BaseIterator<DerivedT>::operator==(const BaseIterator& other) const
 
 
 
-template<typename DerivedT>
-bool BaseIterator<DerivedT>::operator!=(const BaseIterator& other) const
+template<typename DerivedT, typename OctreeT>
+bool BaseIterator<DerivedT, OctreeT>::operator!=(const BaseIterator& other) const
 {
     return !(*this == other);
 }
 
 
 
-template<typename DerivedT>
-OctantBase* BaseIterator<DerivedT>::operator*() const
+template<typename DerivedT, typename OctreeT>
+OctantBase* BaseIterator<DerivedT, OctreeT>::operator*() const
 {
     return current_octant_ptr_;
 }
 
 
 
-template<typename DerivedT>
-void BaseIterator<DerivedT>::nextData()
+template<typename DerivedT, typename OctreeT>
+void BaseIterator<DerivedT, OctreeT>::nextData()
 {
     while (!octant_stack_.empty()) {
         OctantBase* const octant_ptr = octant_stack_.top();
