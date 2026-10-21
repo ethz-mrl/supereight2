@@ -32,9 +32,9 @@ template<typename DerivedT, typename OctreeType>
 struct BaseIterator {
     typedef typename OctreeType::NodeType NodeType;
 
-    BaseIterator& operator++();
+    DerivedT& operator++();
 
-    BaseIterator operator++(int);
+    DerivedT operator++(int);
 
     bool operator==(const BaseIterator& other) const;
 
@@ -45,8 +45,7 @@ struct BaseIterator {
     /** Return whether \p octant_ptr and its subtree should be skipped entirely.
      *
      * This is the default policy, which skips nothing. An iterator that needs to prune
-     * subtrees declares its own doIgnore(), which hides this one, see se::FrustumIterator.
-     * The call is resolved at compile time and this default is folded away.
+     * subtrees declares its own doIgnore(), see se::FrustumIterator.
      */
     bool doIgnore(OctantBase* /* octant_ptr */)
     {

@@ -24,18 +24,18 @@ BaseIterator<DerivedT, OctreeT>::BaseIterator(OctreeT* const octree_ptr) : octre
 
 
 template<typename DerivedT, typename OctreeT>
-BaseIterator<DerivedT, OctreeT>& BaseIterator<DerivedT, OctreeT>::operator++()
+DerivedT& BaseIterator<DerivedT, OctreeT>::operator++()
 {
     nextData();
-    return *this;
+    return static_cast<DerivedT&>(*this);
 }
 
 
 
 template<typename DerivedT, typename OctreeT>
-BaseIterator<DerivedT, OctreeT> BaseIterator<DerivedT, OctreeT>::operator++(int)
+DerivedT BaseIterator<DerivedT, OctreeT>::operator++(int)
 {
-    BaseIterator<DerivedT, OctreeT> previous_state(*this);
+    DerivedT previous_state(static_cast<DerivedT&>(*this));
     nextData();
     return previous_state;
 }
