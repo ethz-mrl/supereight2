@@ -76,10 +76,8 @@ void BaseIterator<DerivedT, OctreeT>::nextData()
         OctantBase* const octant_ptr = octant_stack_.top();
         octant_stack_.pop();
 
-        if constexpr (DerivedT::has_ignore_condition == true) {
-            if (static_cast<DerivedT*>(this)->doIgnore(octant_ptr)) {
-                continue;
-            }
+        if (static_cast<DerivedT*>(this)->doIgnore(octant_ptr)) {
+            continue;
         }
 
         if (octant_ptr && !octant_ptr->is_block) {

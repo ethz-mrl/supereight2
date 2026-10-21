@@ -42,6 +42,17 @@ struct BaseIterator {
 
     OctantBase* operator*() const;
 
+    /** Return whether \p octant_ptr and its subtree should be skipped entirely.
+     *
+     * This is the default policy, which skips nothing. An iterator that needs to prune
+     * subtrees declares its own doIgnore(), which hides this one, see se::FrustumIterator.
+     * The call is resolved at compile time and this default is folded away.
+     */
+    bool doIgnore(OctantBase* /* octant_ptr */)
+    {
+        return false;
+    }
+
     // Iterator traits
     using difference_type = long;
     using value_type = OctantBase;
@@ -77,8 +88,6 @@ struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>, OctreeT> {
     {
         return true;
     }
-
-    static constexpr bool has_ignore_condition = false;
 };
 
 
@@ -95,8 +104,6 @@ struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>, OctreeT> {
     {
         return !octant_ptr->is_block;
     }
-
-    static constexpr bool has_ignore_condition = false;
 };
 
 
@@ -113,8 +120,6 @@ struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>, OctreeT> {
     {
         return octant_ptr->is_block;
     }
-
-    static constexpr bool has_ignore_condition = false;
 };
 
 
@@ -131,8 +136,6 @@ struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>, OctreeT> {
     {
         return octant_ptr->isLeaf();
     }
-
-    static constexpr bool has_ignore_condition = false;
 };
 
 
@@ -156,8 +159,6 @@ struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>, OctreeT> {
     }
 
     const timestamp_t time_stamp_;
-
-    static constexpr bool has_ignore_condition = true;
 };
 
 
@@ -194,8 +195,6 @@ struct FrustumIterator
         bool do_ignore = !sensor_ptr_->sphereInFrustum(octant_centre_point_S, octant_radius);
         return do_ignore;
     }
-
-    static constexpr bool has_ignore_condition = true;
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
