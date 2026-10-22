@@ -8,10 +8,12 @@
 #ifndef SE_ITERATOR_HPP
 #define SE_ITERATOR_HPP
 
+#include <queue>
 #include <se/map/octant/octant.hpp>
-#include <stack>
 
 namespace se {
+
+enum class Traversal { DepthFirstPreOrder, DepthFirstPostOrder, BreadthFirst };
 
 /** \brief Iterates over all valid data in the octree at the last scale it
  * was updated at.
@@ -28,7 +30,7 @@ namespace se {
  * \note Changes to the se::Octree while iterating will result in strange
  * behavior.
  */
-template<typename DerivedT, typename OctreeType>
+template<typename DerivedT, typename OctreeType, Traversal TraversalT = Traversal::DepthFirstPreOrder>
 struct BaseIterator {
     typedef typename OctreeType::NodeType NodeType;
 
@@ -47,7 +49,7 @@ struct BaseIterator {
      * This is the default policy, which skips nothing. An iterator that needs to prune
      * subtrees declares its own doIgnore(), see se::FrustumIterator.
      */
-    bool doIgnore(OctantBase* /* octant_ptr */)
+    bool doIgnore(const OctantBase* /* octant_ptr */)
     {
         return false;
     }
@@ -68,17 +70,25 @@ struct BaseIterator {
     void nextData();
 
     private:
+
+    void preOrder(std::queue<OctantBase*>& octant_queue, OctantBase* tree_root);
+    void postOrder(std::queue<OctantBase*>& octant_queue, OctantBase* tree_root);
+    void bsf(std::queue<OctantBase*>& octant_queue, OctantBase* tree_root);
+
     OctreeType* octree_ptr_ = nullptr;
     OctantBase* current_octant_ptr_ = nullptr;
-    std::stack<OctantBase*> octant_stack_;
+    // FIFO: the traversal helpers fill this in visit order, so it must be consumed
+    // in that same order. A LIFO stack would yield every traversal reversed.
+    std::queue<OctantBase*> octant_queue_;
 };
 
 
 
-template<typename OctreeT>
-struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>, OctreeT> {
+template<typename OctreeT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct OctreeIterator
+        : public BaseIterator<OctreeIterator<OctreeT, TraversalT>, OctreeT, TraversalT> {
     OctreeIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<OctreeIterator<OctreeT>, OctreeT>(octree_ptr)
+            BaseIterator<OctreeIterator<OctreeT, TraversalT>, OctreeT, TraversalT>(octree_ptr)
     {
         this->nextData();
     }
@@ -91,10 +101,11 @@ struct OctreeIterator : public BaseIterator<OctreeIterator<OctreeT>, OctreeT> {
 
 
 
-template<typename OctreeT>
-struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>, OctreeT> {
+template<typename OctreeT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct NodesIterator
+        : public BaseIterator<NodesIterator<OctreeT, TraversalT>, OctreeT, TraversalT> {
     NodesIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<NodesIterator<OctreeT>, OctreeT>(octree_ptr)
+            BaseIterator<NodesIterator<OctreeT, TraversalT>, OctreeT, TraversalT>(octree_ptr)
     {
         this->nextData();
     }
@@ -107,10 +118,11 @@ struct NodesIterator : public BaseIterator<NodesIterator<OctreeT>, OctreeT> {
 
 
 
-template<typename OctreeT>
-struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>, OctreeT> {
+template<typename OctreeT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct BlocksIterator
+        : public BaseIterator<BlocksIterator<OctreeT, TraversalT>, OctreeT, TraversalT> {
     BlocksIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<BlocksIterator<OctreeT>, OctreeT>(octree_ptr)
+            BaseIterator<BlocksIterator<OctreeT, TraversalT>, OctreeT, TraversalT>(octree_ptr)
     {
         this->nextData();
     }
@@ -123,10 +135,11 @@ struct BlocksIterator : public BaseIterator<BlocksIterator<OctreeT>, OctreeT> {
 
 
 
-template<typename OctreeT>
-struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>, OctreeT> {
+template<typename OctreeT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct LeavesIterator
+        : public BaseIterator<LeavesIterator<OctreeT, TraversalT>, OctreeT, TraversalT> {
     LeavesIterator(OctreeT* const octree_ptr = nullptr) :
-            BaseIterator<LeavesIterator<OctreeT>, OctreeT>(octree_ptr)
+            BaseIterator<LeavesIterator<OctreeT, TraversalT>, OctreeT, TraversalT>(octree_ptr)
     {
         this->nextData();
     }
@@ -139,10 +152,11 @@ struct LeavesIterator : public BaseIterator<LeavesIterator<OctreeT>, OctreeT> {
 
 
 
-template<typename OctreeT>
-struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>, OctreeT> {
+template<typename OctreeT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct UpdateIterator
+        : public BaseIterator<UpdateIterator<OctreeT, TraversalT>, OctreeT, TraversalT> {
     UpdateIterator(OctreeT* const octree_ptr = nullptr, const timestamp_t time_stamp = 0) :
-            BaseIterator<UpdateIterator<OctreeT>, OctreeT>(octree_ptr), time_stamp_(time_stamp)
+            BaseIterator<UpdateIterator<OctreeT, TraversalT>, OctreeT, TraversalT>(octree_ptr), time_stamp_(time_stamp)
     {
         this->nextData();
     }
@@ -152,7 +166,7 @@ struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>, OctreeT> {
         return octant_ptr->timestamp >= time_stamp_;
     }
 
-    bool doIgnore(OctantBase* octant_ptr)
+    bool doIgnore(const OctantBase* octant_ptr)
     {
         return octant_ptr->timestamp < time_stamp_;
     }
@@ -161,15 +175,17 @@ struct UpdateIterator : public BaseIterator<UpdateIterator<OctreeT>, OctreeT> {
 };
 
 
-template<typename MapT, typename SensorT>
-struct FrustumIterator
-        : public BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType> {
-    FrustumIterator() : BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType>()
+template<typename MapT, typename SensorT, Traversal TraversalT = Traversal::DepthFirstPreOrder>
+struct FrustumIterator : public BaseIterator<FrustumIterator<MapT, SensorT, TraversalT>,
+                                             typename MapT::OctreeType,
+                                             TraversalT> {
+    FrustumIterator() :
+            BaseIterator<FrustumIterator<MapT, SensorT, TraversalT>, typename MapT::OctreeType, TraversalT>()
     {
     }
 
     FrustumIterator(MapT& map, const SensorT& sensor, const Eigen::Isometry3f& T_SM) :
-            BaseIterator<FrustumIterator<MapT, SensorT>, typename MapT::OctreeType>(
+            BaseIterator<FrustumIterator<MapT, SensorT, TraversalT>, typename MapT::OctreeType, TraversalT>(
                 &map.getOctree()),
             map_ptr_(&map),
             sensor_ptr_(&sensor),
@@ -183,7 +199,7 @@ struct FrustumIterator
         return octant_ptr->is_block;
     }
 
-    bool doIgnore(OctantBase* octant_ptr)
+    bool doIgnore(const OctantBase* octant_ptr)
     {
         Eigen::Vector3f octant_centre_point_M;
         map_ptr_->voxelToPoint(octant_ptr->coord, octant_ptr->size, octant_centre_point_M);
