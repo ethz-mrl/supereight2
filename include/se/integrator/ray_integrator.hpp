@@ -155,28 +155,27 @@ class RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, B
         // A negative offset wraps around to a large unsigned value, so a single unsigned
         // comparison per axis tests both bounds at once.
         const Eigen::Vector3i offset = voxel_coord - cached_block_coord_;
-        constexpr unsigned int block_size = BlockType::size;
-        return static_cast<unsigned int>(offset.x()) < block_size
-            && static_cast<unsigned int>(offset.y()) < block_size
-            && static_cast<unsigned int>(offset.z()) < block_size;
+        return static_cast<unsigned>(offset.x()) < BlockType::size
+            && static_cast<unsigned>(offset.y()) < BlockType::size
+            && static_cast<unsigned>(offset.z()) < BlockType::size;
     }
 
     /**
-    * \brief Test whether voxel_coord lies inside the octree. If values are negative
-    * by casting to uint they become positive and to max. Then it is easy to test if they are in
-    * the octree
+    * \brief Test whether voxel_coord lies inside the octree. 
     */
     bool isInOctree(const Eigen::Vector3i& voxel_coord) const
     {
-        return static_cast<unsigned int>(voxel_coord.x()) < octree_size_
-            && static_cast<unsigned int>(voxel_coord.y()) < octree_size_
-            && static_cast<unsigned int>(voxel_coord.z()) < octree_size_;
+        //If values are negative by casting to uint they become positive and to max.
+        //Then it is easy to test if they are in the octree
+        return static_cast<unsigned>(voxel_coord.x()) < octree_size_
+            && static_cast<unsigned>(voxel_coord.y()) < octree_size_
+            && static_cast<unsigned>(voxel_coord.z()) < octree_size_;
     }
 
     MapType& map_;
     OctreeType& octree_;
     /// octree_.getSize(), cached to keep the per-sample bounds test off the octree object.
-    const unsigned int octree_size_;
+    const unsigned octree_size_;
 
     std::vector<std::set<se::OctantBase*>> node_set_;
     std::vector<se::OctantBase*> updated_blocks_vector_;

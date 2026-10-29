@@ -20,7 +20,7 @@ RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, BlockSi
                                           updated_octants) :
         map_(map),
         octree_(map.getOctree()),
-        octree_size_(static_cast<unsigned int>(octree_.getSize())),
+        octree_size_(octree_.getSize()),
         node_set_(octree_.getBlockDepth()),
         config_(map),
         measurement_(&ray_measurement),
@@ -71,7 +71,6 @@ bool RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
     three_sigma_ =
         compute_three_sigma(ray_dist_, config_.sigma_min, config_.sigma_max, map_.getDataConfig());
     last_visited_voxel_ = Eigen::Vector3i::Constant(-1);
-    cached_block_ptr_ = nullptr;
     timestamp_ = timestamp;
     return true;
 }
@@ -181,7 +180,7 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
         const Eigen::Vector3i voxel_coord = r_i_M_voxel.cast<int>();
         if (voxel_coord == last_visited_voxel_) {
             // can jump to next sample
-            int scale_size = scale::to_size(computed_integration_scale_);
+            const int scale_size = scale::to_size(computed_integration_scale_);
             ray_dist -= 0.5 * map_res_ * scale_size;
             r_i_M_voxel -= step_M_voxel * scale_size;
             continue;
@@ -202,7 +201,7 @@ void RayIntegrator<Map<Data<se::Field::Occupancy, ColB, IdB>, se::Res::Multi, Bl
 
         if ((*this)(ray_dist, voxel_coord, ray_state, octree_.getRoot())) {
             //Since both r_i_S and ray_dir_S are on the same vector, we can directly subtract them without doing vector ops
-            int scale_size = scale::to_size(computed_integration_scale_);
+            const int scale_size = scale::to_size(computed_integration_scale_);
             ray_dist -= 0.5 * map_res_ * scale_size;
             r_i_M_voxel -= step_M_voxel * scale_size;
 
