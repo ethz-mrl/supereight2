@@ -29,6 +29,11 @@ struct Pixel {
     StatusCrossing crossing;
     StatusKnown known;
 
+    // Not an aggregate on purpose: std::vector<Pixel>(n) must not zero-fill every pooling level.
+    Pixel() {}
+    Pixel(Value min, Value max, StatusCrossing crossing, StatusKnown known) :
+            min(min), max(max), crossing(crossing), known(known) {}
+
     static Pixel knownPixel()
     {
         return Pixel{std::numeric_limits<Value>::max(),
